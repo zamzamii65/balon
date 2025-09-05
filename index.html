@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Balon Clicker</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      background: #f0f0f0;
+      text-align: center;
+    }
+    .game-box {
+      width: 620px;
+      margin: 20px auto;
+      padding: 10px;
+      border: 3px solid #ff9933;
+      border-radius: 12px;
+      background: #fff8f0;
+      box-shadow: 0 4px 10px rgba(0,0,0,0.1);
+    }
+    canvas {
+      border: 2px solid #ccc;
+      background: #fff;
+      display: block;
+      margin: 10px auto;
+    }
+    #btn-sell {
+      margin: 10px;
+      width: 180px;
+      height: 60px;
+      font-size: 20px;
+      font-weight: bold;
+      border: none;
+      border-radius: 10px;
+      background: #ff9933;
+      color: white;
+      cursor: pointer;
+    }
+    .stats {
+      margin: 10px;
+      font-size: 18px;
+    }
+    .upgrades {
+      margin-top: 10px;
+    }
+    .upgrade {
+      margin: 8px 0;
+    }
+    .upgrade button {
+      padding: 6px 12px;
+      border: none;
+      border-radius: 6px;
+      background: #66bb6a;
+      color: #fff;
+      cursor: pointer;
+    }
+    .upgrade button:disabled {
+      background: #aaa;
+      cursor: not-allowed;
+    }
+  </style>
+</head>
+<body>
+  <div class="game-box">
+    <h2>Balon Clicker 🎈</h2>
+
+    <canvas id="gameCanvas" width="600" height="400"></canvas>
+
+    <div class="stats">
+      💰 Uang: <span id="money">0</span> | 
+      👥 Pelanggan: <span id="customers">0</span> | 
+      ⭐ Level: <span id="level">1</span>
+    </div>
+
+    <button id="btn-sell">Jual Balon</button>
+
+    <div class="upgrades">
+      <div class="upgrade">
+        📢 Speaker (harga jual +5) 
+        <button id="buy-speaker">Beli Rp 50</button>
+      </div>
+      <div class="upgrade">
+        🎨 Balon Unik (harga jual +10) 
+        <button id="buy-resep">Beli Rp 100</button>
+      </div>
+      <div class="upgrade">
+        🎪 Tenda Besar (1 pelanggan otomatis/detik) 
+        <button id="buy-tenda">Beli Rp 200</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const canvas = document.getElementById("gameCanvas");
+    const ctx = canvas.getContext("2d");
+
+    // Gambar
+    const bgImg = new Image();
+    bgImg.src = "bgbalon.png";
+
+    const penjualImg = new Image();
+    penjualImg.src = "pedagang1.png"; // spritesheet 4 frame horizontal (512x128)
+
+    const pembeliImg = new Image();
+    pembeliImg.src = "jalan2.png"; // 1 frame 128x128
+
+    // Statistik
+    let money = 0;
+    let customers = 0;
+    let level = 1;
+    let price = 10;
+    let autoCustomers = 0;
+
+    // Pengaturan penjual
+    let pedagangScale = 2.5;   
+    let pedagangOffsetX = 50;  
+    let pedagangOffsetY = 350; 
+
+    // Data animasi penjual
+    const pedagang = {
+      frame: 0,
+      frameCount: 4,
+      frameWidth: 128,
+      frameHeight: 128,
+      tick: 0
+    };
+
+    // Pengaturan pembeli
+    let pembeliScale = 2.0;
+    let pembeliOffsetY = 350;
+
+    const pelangganList = [];
+
+    const moneyEl = document.getElementById("money");
+    const customersEl = document.getElementById("customers");
+    const levelEl = document.getElementById("level");
+
+    // tombol jual balon
+    document.getElementById("btn-sell").addEventListener("click", () => {
+      sellBalon();
+    });
+
+    // upgrade
+    document.getElementById("buy-speaker").addEventListener("click", () => {
+      if (money >= 50) {
+        money -= 50;
+        price += 5;
+        updateUI();
+      }
+    });
+
+    document.getElementById("buy-resep").addEventListener("click", () => {
+      if (money >= 100) {
+        money -= 100;
+        price += 10;
+        updateUI();
+      }
+    });
+
+    document.getElementById("buy-tenda").addEventListener("click", () => {
+      if (money >= 200) {
+        money -= 200;
+        autoCustomers += 1;
+        updateUI();
+      }
+    });
+
+    function sellBalon() {
+      money += price;
+      customers++;
+      pelangganList.push({ x: 550 });
+      updateUI();
+    }
+
+    function updateUI() {
+      moneyEl.textContent = money;
+      customersEl.textContent = customers;
+      levelEl.textContent = level;
+    }
+
+    function draw() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      // background
+      if (bgImg.complete) {
+        ctx.drawImage(bgImg, 0, 0, canvas.width, canvas.height);
+      }
+
+      // animasi penjual
+      if (penjualImg.complete) {
+        pedagang.tick++;
+        if (pedagang.tick > 10) {
+          pedagang.frame = (pedagang.frame + 1) % pedagang.frameCount;
+          pedagang.tick = 0;
+        }
+
+        ctx.drawImage(
+          penjualImg,
+          pedagang.frame * pedagang.frameWidth, 0,
+          pedagang.frameWidth, pedagang.frameHeight,
+          pedagangOffsetX, pedagangOffsetY - (pedagang.frameHeight * pedagangScale),
+          pedagang.frameWidth * pedagangScale,
+          pedagang.frameHeight * pedagangScale
+        );
+      }
+
+      // gambar pembeli
+      for (let i = pelangganList.length - 1; i >= 0; i--) {
+        const p = pelangganList[i];
+        ctx.drawImage(
+          pembeliImg,
+          0, 0, 128, 128,
+          p.x, pembeliOffsetY - (128 * pembeliScale),
+          128 * pembeliScale, 128 * pembeliScale
+        );
+
+        if (p.x > pedagangOffsetX + 40) {
+          p.x -= 2;
+        } else {
+          pelangganList.splice(i, 1);
+        }
+      }
+    }
+
+    // auto pelanggan
+    setInterval(() => {
+      if (autoCustomers > 0) {
+        for (let i = 0; i < autoCustomers; i++) {
+          sellBalon();
+        }
+      }
+    }, 1000);
+
+    function gameLoop() {
+      draw();
+      requestAnimationFrame(gameLoop);
+    }
+
+    gameLoop();
+  </script>
+</body>
+</html>
